@@ -9,7 +9,8 @@ export const secureRandom: Random = () => {
   return buf[0] / 2 ** 32
 }
 
-export const MAX_RACERS = 100
+export const FREE_RACERS = 100
+export const PREMIUM_RACERS = 1000
 export const MIN_RACERS = 2
 
 export interface Racer {
@@ -39,9 +40,9 @@ export function shuffle<T>(items: readonly T[], random: Random = secureRandom): 
 }
 
 /** duration is when the winner crosses the line, in seconds. */
-export function createRace(names: string[], duration: number, random: Random = secureRandom): Racer[] {
-  if (names.length < MIN_RACERS || names.length > MAX_RACERS)
-    throw new Error(`A race needs ${MIN_RACERS} to ${MAX_RACERS} racers.`)
+export function createRace(names: string[], duration: number, random: Random = secureRandom, max = FREE_RACERS): Racer[] {
+  if (names.length < MIN_RACERS || names.length > max)
+    throw new Error(`A race needs ${MIN_RACERS} to ${max} racers.`)
 
   const order = shuffle(names.map((name, i) => ({ id: i + 1, name })), random)
   const spread = duration * 0.18
@@ -66,7 +67,8 @@ export function createRace(names: string[], duration: number, random: Random = s
 /** Distance covered: 0 = start, 1 = finish line, slightly over 1 = gliding past it. */
 export function progress(r: Racer, t: number): number {
   const u = Math.max(0, t) / r.finish
-  if (u >= 1) return 1 + 0.04 * (1 - Math.exp(-(u - 1) * 25))
+  // earlier finishers glide further, so the field does not stack up in one column
+  if (u >= 1) return 1 + (0.01 + 0.07 / Math.sqrt(r.place)) * (1 - Math.exp(-(u - 1) * 25))
   return u + r.amp * Math.sin(Math.PI * u) * Math.sin(2 * Math.PI * r.freq * u + r.phase)
 }
 

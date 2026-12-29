@@ -1,17 +1,20 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { downloadCertificate } from './certificate'
+import Landing from './Landing'
+import { readLicense, type License } from './license'
+import Premium from './Premium'
+import publicKey from './publicKey.json'
+import { load, loadJson, save, type PastRace, type SavedList } from './storage'
 import RaceCanvas, { type Phase } from './RaceCanvas'
-import { createRace, MAX_RACERS, MIN_RACERS, parseNames, type Racer } from './race'
+import { createRace, FREE_RACERS, MIN_RACERS, parseNames, PREMIUM_RACERS, secureRandom, type Racer } from './race'
 import { THEMES, type Theme } from './scene'
 import { call, setMuted, unlock } from './sound'
 import { KINDS, sprite, type Kind } from './sprites'
 
 const SAMPLE = ['Ana', 'Ben', 'Carlo', 'Dina', 'Eli', 'Faye', 'Gino', 'Hana'].join('\n')
 
-const load = (key: string, fallback: string) => localStorage.getItem(`splash-derby.${key}`) ?? fallback
-const save = (key: string, value: string) => localStorage.setItem(`splash-derby.${key}`, value)
-
-const preview = (names: string[]): Racer[] =>
-  names.slice(0, MAX_RACERS).map((name, i) => ({ id: i + 1, name, place: i + 1, finish: 1, amp: 0, freq: 1, phase: i * 1.7 }))
+const preview = (names: string[], max: number): Racer[] =>
+  names.slice(0, max).map((name, i) => ({ id: i + 1, name, place: i + 1, finish: 1, amp: 0, freq: 1, phase: i * 1.7 }))
 
 export default function App() {
   const [text, setText] = useState(() => load('names', SAMPLE))
@@ -23,11 +26,33 @@ export default function App() {
   const [race, setRace] = useState<Racer[]>([])
   const [copied, setCopied] = useState(false)
 
+  const [license, setLicense] = useState<License | null>(null)
+  const [showPremium, setShowPremium] = useState(false)
+  const [title, setTitle] = useState(() => load('title', ''))
+  const [logo, setLogo] = useState(() => load('logo', ''))
+  const [prizeText, setPrizeText] = useState(() => load('prizes', ''))
+  const [lists, setLists] = useState(() => loadJson<SavedList[]>('lists', []))
+  const [history, setHistory] = useState(() => loadJson<PastRace[]>('history', []))
+  const stage = useRef<HTMLDivElement>(null)
+  const logoImage = useRef<HTMLImageElement>(null)
+
+  const max = license ? PREMIUM_RACERS : FREE_RACERS
+  const prizes = license ? prizeText.split('\n').map((p) => p.trim()).filter(Boolean) : []
   const names = useMemo(() => parseNames(text), [text])
-  const waiting = useMemo(() => preview(names), [names])
+  const waiting = useMemo(() => preview(names, max), [names, max])
+
+  useEffect(() => {
+    void readLicense(load('code', ''), publicKey).then(setLicense)
+  }, [])
+
+  // the page scrolls only while no race is on
+  useEffect(() => {
+    document.body.classList.toggle('racing', phase !== 'idle')
+    if (phase !== 'idle') window.scrollTo(0, 0)
+  }, [phase])
   const results = [...race].sort((a, b) => a.place - b.place)
   const problem =
-    names.length < MIN_RACERS ? `Add at least ${MIN_RACERS} names.` : names.length > MAX_RACERS ? `The limit is ${MAX_RACERS} racers.` : ''
+    names.length < MIN_RACERS ? `Add at least ${MIN_RACERS} names.` : names.length > max ? `The limit is ${max.toLocaleString()} racers.` : ''
 
   function changeNames(value: string) {
     setText(value)
@@ -37,8 +62,36 @@ export default function App() {
   function go(list: string[]) {
     unlock()
     setCopied(false)
-    setRace(createRace(list, duration))
+    setRace(createRace(list, duration, secureRandom, max))
     setPhase('countdown')
+  }
+
+  function finish() {
+    setPhase('done')
+    if (!license) return
+    const winners = results.slice(0, Math.max(1, prizes.length)).map((r, i) => (prizes[i] ? `${r.name} (${prizes[i]})` : r.name))
+    const next = [{ at: Date.now(), racers: race.length, winners }, ...history].slice(0, 50)
+    setHistory(next)
+    save('history', JSON.stringify(next))
+  }
+
+  async function unlockPremium(code: string) {
+    const found = await readLicense(code, publicKey)
+    if (found) {
+      setLicense(found)
+      save('code', code.trim())
+    }
+    return !!found
+  }
+
+  const keep = (key: string, set: (value: string) => void) => (value: string) => {
+    set(value)
+    save(key, value)
+  }
+
+  function keepLists(next: SavedList[]) {
+    setLists(next)
+    save('lists', JSON.stringify(next))
   }
 
   function withoutWinner() {
@@ -54,16 +107,29 @@ export default function App() {
 
   return (
     <main>
+      <div className="stage" ref={stage}>
       <RaceCanvas
         theme={theme}
         kind={kind}
         racers={phase === 'idle' ? waiting : race}
         phase={phase}
         onStart={() => setPhase('racing')}
-        onFinish={() => setPhase('done')}
+        onFinish={finish}
       />
 
+      {(phase !== 'idle' || license) && (
+        <div className="brand">
+          {license && logo && <img ref={logoImage} src={logo} alt="" />}
+          <span>{license ? title : 'Splash Derby · free'}</span>
+        </div>
+      )}
+
       <div className="toolbar">
+        {phase === 'idle' && (
+          <button className="gold" aria-label="Premium" onClick={() => setShowPremium(true)}>
+            ⭐<span> Premium</span>
+          </button>
+        )}
         <button
           aria-label={sound ? 'Turn sound off' : 'Turn sound on'}
           onClick={() => {
@@ -73,7 +139,7 @@ export default function App() {
         >
           {sound ? '🔊' : '🔇'}<span> {sound ? 'Sound on' : 'Sound off'}</span>
         </button>
-        <button aria-label="Fullscreen" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}>
+        <button aria-label="Fullscreen" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen())}>
           ⛶<span> Fullscreen</span>
         </button>
         {phase !== 'idle' && <button aria-label="Stop" onClick={() => setPhase('idle')}>
@@ -157,8 +223,11 @@ export default function App() {
             {results.map((r) => (
               <li key={r.id}>
                 <b>{r.place}</b>
-                <span>{r.name}</span>
-                <em>{r.finish.toFixed(2)}s</em>
+                <span>
+                  {r.name}
+                  {prizes[r.place - 1] && <mark>🎁 {prizes[r.place - 1]}</mark>}
+                </span>
+                <em>{r.finish.toFixed(results.length > 100 ? 3 : 2)}s</em>
               </li>
             ))}
           </ol>
@@ -173,9 +242,61 @@ export default function App() {
             </button>
             <button onClick={copyResults}>{copied ? 'Copied ✓' : 'Copy results'}</button>
             <button onClick={() => setPhase('idle')}>Edit names</button>
+            <button
+              onClick={() =>
+                license
+                  ? downloadCertificate({
+                      winner: results[0].name,
+                      prize: prizes[0],
+                      title: title || 'Splash Derby',
+                      kind,
+                      racerId: results[0].id,
+                      logo: logo ? (logoImage.current ?? undefined) : undefined,
+                    })
+                  : setShowPremium(true)
+              }
+            >
+              {license ? 'Certificate' : '⭐ Certificate'}
+            </button>
           </div>
         </section>
       )}
+
+      {showPremium && (
+        <Premium
+          license={license}
+          onUnlock={unlockPremium}
+          onRemove={() => {
+            setLicense(null)
+            save('code', '')
+          }}
+          onClose={() => setShowPremium(false)}
+          title={title}
+          onTitle={keep('title', setTitle)}
+          logo={logo}
+          onLogo={(value) => {
+            const ok = save('logo', value)
+            if (ok) setLogo(value)
+            return ok
+          }}
+          prizes={prizeText}
+          onPrizes={keep('prizes', setPrizeText)}
+          lists={lists}
+          onSaveList={(name) => keepLists([{ name, text }, ...lists.filter((l) => l.name !== name)])}
+          onLoadList={(list) => {
+            changeNames(list.text)
+            setShowPremium(false)
+          }}
+          onDeleteList={(name) => keepLists(lists.filter((l) => l.name !== name))}
+          history={history}
+          onClearHistory={() => {
+            setHistory([])
+            save('history', '[]')
+          }}
+        />
+      )}
+      </div>
+      {phase === 'idle' && <Landing onPremium={() => { window.scrollTo(0, 0); setShowPremium(true) }} />}
     </main>
   )
 }

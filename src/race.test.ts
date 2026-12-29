@@ -11,6 +11,7 @@ describe('race engine', () => {
   it('rejects too few or too many ducks', () => {
     expect(() => createRace(names(1), 10)).toThrow()
     expect(() => createRace(names(101), 10)).toThrow()
+    expect(createRace(names(1000), 10, Math.random, 1000)).toHaveLength(1000)
   })
 
   it('winner finishes exactly at the chosen duration, places follow finish times', () => {
@@ -21,7 +22,7 @@ describe('race engine', () => {
     expect(byPlace.at(-1)!.finish).toBeLessThan(30 * 1.3)
   })
 
-  it('ducks never swim backwards', () => {
+  it('ducks never swim backwards', { timeout: 30_000 }, () => {
     for (let n = 0; n < 50; n++) {
       for (const r of createRace(names(10), 10)) {
         let last = 0

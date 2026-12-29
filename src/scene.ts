@@ -82,6 +82,7 @@ function drawRacers(g: CanvasRenderingContext2D, f: Frame) {
     if (kind === 'car') bob = running ? Math.sin(clock * 40 + r.phase) * size * 0.008 : 0
     const tilt = kind === 'car' ? 0 : Math.sin(clock * 5 + r.phase) * (moving ? 0.07 : 0.025)
     const image = sprite(kind, r.id, frame)
+    const crowded = n > 150 // skip the extras so big races stay smooth
 
     if (r === winner) {
       g.save()
@@ -99,21 +100,21 @@ function drawRacers(g: CanvasRenderingContext2D, f: Frame) {
       g.restore()
     }
     if (r === star) glow(g, x, y - size * 0.25, size * 0.85, '255,236,120', 0.55)
-    if (f.theme === 'night') {
+    if (f.theme === 'night' && !crowded) {
       if (kind === 'car') glow(g, x + size * 0.56, y - size * 0.1, size * 0.28, '255,244,180', 0.5)
       else glow(g, x, y - size * 0.25, size * 0.6, racerGlow(r.id), 0.28)
     }
 
     if (running && n <= 40) trail(g, f, r, x, y, size, water)
 
-    if (water) {
+    if (water && !crowded) {
       g.save()
       g.globalAlpha = 0.22
       g.translate(x, y - bob * 0.5)
       g.scale(1, -0.55)
       g.drawImage(image, -size / 2, -size * 0.8, size, size)
       g.restore()
-    } else {
+    } else if (!water) {
       g.fillStyle = 'rgba(0,0,0,.28)'
       g.beginPath()
       g.ellipse(x, y, size * (0.36 + bob / size), size * 0.055, 0, 0, Math.PI * 2)
@@ -126,7 +127,7 @@ function drawRacers(g: CanvasRenderingContext2D, f: Frame) {
     g.drawImage(image, -size / 2, -size * 0.8, size, size)
     g.restore()
 
-    if (water) {
+    if (water && !crowded) {
       // foam and bow wave
       g.fillStyle = 'rgba(255,255,255,.5)'
       g.beginPath()

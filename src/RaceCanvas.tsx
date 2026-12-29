@@ -111,7 +111,7 @@ export default function RaceCanvas({ theme, kind, racers, phase, onStart, onFini
       const labels = new Map<number, string>()
       if (racers.length <= 16) racers.forEach((r) => labels.set(r.id, r.name))
       else {
-        racers.forEach((r) => labels.set(r.id, String(r.id)))
+        if (racers.length <= 150) racers.forEach((r) => labels.set(r.id, String(r.id)))
         order.slice(0, 3).forEach((r) => labels.set(r.id, r.name))
       }
 
@@ -136,7 +136,7 @@ export default function RaceCanvas({ theme, kind, racers, phase, onStart, onFini
           count: s.count,
           time: winner ? Math.max(0, winner.finish - s.raceTime) : 0,
           top: order.slice(0, 3),
-          dots: order.map((r) => ({ id: r.id, at: Math.min(1, progress(r, s.raceTime)) })),
+          dots: order.slice(0, 60).map((r) => ({ id: r.id, at: Math.min(1, progress(r, s.raceTime)) })),
           message: s.message,
           winner: s.celebrated ? winner : undefined,
         })
@@ -151,7 +151,7 @@ export default function RaceCanvas({ theme, kind, racers, phase, onStart, onFini
 
   return (
     <>
-      <canvas ref={canvasRef} className="scene" aria-label="Duck race" />
+      <canvas ref={canvasRef} className="scene" aria-label="Race" />
       {phase === 'countdown' && hud.count && (
         <div className="big" key={hud.count}>
           {hud.count}
