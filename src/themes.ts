@@ -1,0 +1,43 @@
+export const THEMES = {
+  day: {
+    label: 'Day',
+    sky: ['#1f7ae0', '#63c1ff', '#e2f7ff'],
+    sun: '#fff6b0',
+    mountain: ['#8fb4e3', '#c4dcf5'],
+    hill: ['#74c766', '#3f9a4f'],
+    tree: '#2c7a44',
+    water: ['#59d6ee', '#1592cd', '#07406f'],
+    glint: '255,255,255',
+    cloud: '255,255,255',
+    grass: ['#93d95c', '#3d8c34'],
+    road: ['#868da1', '#41465a'],
+  },
+  sunset: {
+    label: 'Sunset',
+    sky: ['#3b1d6e', '#d9628c', '#ffcf7d'],
+    sun: '#ffe08a',
+    mountain: ['#7b4a86', '#c97790'],
+    hill: ['#7a416f', '#47275a'],
+    tree: '#331b47',
+    water: ['#f29a7e', '#a94f86', '#211a55'],
+    glint: '255,222,170',
+    cloud: '255,190,170',
+    grass: ['#c09a4c', '#47451f'],
+    road: ['#8d6b80', '#2f2842'],
+  },
+  night: {
+    label: 'Night',
+    sky: ['#02061a', '#0e1d4a', '#2b4a86'],
+    sun: '#f4f1de',
+    mountain: ['#1a2c55', '#2c4573'],
+    hill: ['#16403f', '#0b2730'],
+    tree: '#071c22',
+    water: ['#245b8c', '#0f335c', '#030b1e'],
+    glint: '170,212,255',
+    cloud: '120,145,200',
+    grass: ['#245a3c', '#09210f'],
+    road: ['#363d57', '#101328'],
+  },
+}
+
+export type Theme = keyof typeof THEMES
